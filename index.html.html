@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Navegador Satelital Madrid - GitHub Pages</title>
+    <meta name="description" content="Navegador GPS personal para Madrid, España - 100% gratuito y sin límites">
+    <meta name="keywords" content="navegador, GPS, Madrid, satelital, gratuito">
+    
+    <!-- Leaflet CSS - CDN estable -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" 
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" 
+          crossorigin="anonymous"/>
+    
+    <!-- Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+    
+    <style>
+        * { 
+            margin: 0; 
+            padding: 0; 
+            box-sizing: border-box; 
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #000;
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+            user-select: none;
+        }
+
+        /* Header */
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 60px;
+            background: rgba(0, 0, 0, 0.9);
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            z-index: 1000;
+            border-bottom: 1px solid #333;
+        }
+
+        .header h1 {
+            font-size: 18px;
+            font-weight: 600;
+            margin: 0;
+        }
+
+        /* Map Container */
+        #map {
+            position: absolute;
+            top: 60px;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1;
+        }
+
+        /* Control Panel */
+        .control-panel {
+            position: fixed;
+            top: 80px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 1001;
+        }
+
+        .btn {
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 12px 16px;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:hover {
+            background: rgba(51, 51, 51, 0.9);
+            border-color: #555;
+        }
+
+        .btn-primary {
+            background: #0091FF;
+            border-color: #0091FF;
+        }
+
+        .btn-primary:hover {
+            background: #0078D4;
+        }
+
+        .btn-success {
+            background: #28A745;
+            border-color: #28A745;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+        }
+
+        /* Search Panel */
+        .search-panel {
+            position: fixed;
+            top: 130px;
+            left: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            border: 1px solid #333;
+            border-radius: 12px;
+            padding: 20px;
+            z-index: 1002;
+            backdrop-filter: blur(10px);
+            display: none;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 16px;
+            background: rgba(51, 51, 51, 0.8);
+            border: 1px solid #555;
+            border-radius: 8px;
+            color: white;
+            font-size: 16px;
+            margin-bottom: 16px;
+        }
+
+        .search-input::placeholder {
+            color: #888;
+        }
+
+        .search-results {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .search-result {
+            padding: 12px;
+            border-bottom: 1px solid #333;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .search-result:hover {
+            background: rgba(51, 51, 51, 0.5);
+        }
+
+        .search-result-title {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .search-result-address {
+            font-size: 14px;
+            color: #aaa;
+        }
+
+        /* Navigation Panel */
+        .nav-panel {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            border: 1px solid #333;
+            border-radius: 12px;
+            padding: 20px;
+            z-index: 1002;
+            backdrop-filter: blur(10px);
+            display: none;
+        }
+
+        .nav-instruction {
+            font-size: 16px;
+            margin-bottom: 16px;
+            text-align: center;
+        }
+
+        .nav-distance {
+            font-size: 24px;
+            font-weight: 700;
+            color: #0091FF;
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        /* Status Bar */
+        .status-bar {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            z-index: 1003;
+            display: none;
+        }
+
+        /* Loading */
+        .loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #333;
+            border-top: 4px solid #0091FF;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .control-panel {
+                flex-direction: column;
+                gap: 10px;
+                align-items: stretch;
+            }
+            
+            .btn {
+                justify-content: center;
+            }
+            
+            .search-panel {
+                left: 10px;
+                right: 10px;
+            }
+            
+            .nav-panel {
+                left: 10px;
+                right: 10px;
+            }
+        }
+
+        /* Custom Leaflet Styles */
+        .leaflet-popup-content-wrapper {
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            border-radius: 8px;
+        }
+
+        .leaflet-popup-content {
+            margin: 8px 12px;
+            font-size: 14px;
+        }
+
+        .leaflet-control-zoom {
+            border: 1px solid #333 !important;
+            border-radius: 8px !important;
+        }
+
+        .leaflet-control-zoom a {
+            background: rgba(0, 0, 0, 0.8) !important;
+            color: white !important;
+            border: none !important;
+        }
+
+        .leaflet-control-zoom a:hover {
+            background: rgba(51, 51, 51, 0.9) !important;
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div class="loading" id="loadingScreen">
+        <div class="spinner"></div>
+        <h2>Navegador Satelital Madrid</h2>
+        <p>Cargando mapa...</p>
+    </div>
+
+    <!-- Header -->
+    <div class="header">
+        <h1>🚗 Navegador Satelital Madrid</h1>
+    </div>
+
+    <!-- Map -->
+    <div id="map"></div>
+
+    <!-- Control Panel -->
+    <div class="control-panel">
+        <button class="btn" onclick="startLocation()">
+            <i class="ri-gps-line"></i>
+            Mi Ubicación
+        </button>
+        
+        <button class="btn" onclick="toggleSearch()">
+            <i class="ri-search-line"></i>
+            Buscar
+        </button>
+        
+        <button class="btn btn-primary" onclick="startNavigation()" id="startNavBtn" style="display: none;">
+            <i class="ri-navigation-line"></i>
+            Navegar
+        </button>
+        
+        <button class="btn" onclick="toggleMapType()" id="mapTypeBtn">
+            <i class="ri-satellite-line"></i>
+            Satélite
+        </button>
+    </div>
+
+    <!-- Search Panel -->
+    <div class="search-panel" id="searchPanel">
+        <input 
+            type="text" 
+            class="search-input" 
+            id="searchInput" 
+            placeholder="Buscar direcciones en Madrid..."
+            oninput="performSearch()"
+        >
+        <div class="search-results" id="searchResults"></div>
+        <div style="margin-top: 16px; text-align: center;">
+            <button class="btn" onclick="toggleSearch()">
+                <i class="ri-close-line"></i>
+                Cerrar
+            </button>
+        </div>
+    </div>
+
+    <!-- Navigation Panel -->
+    <div class="nav-panel" id="navPanel">
+        <div class="nav-instruction" id="navInstruction">
+            Calculando ruta...
+        </div>
+        <div class="nav-distance" id="navDistance">
+            --
+        </div>
+        <div style="display: flex; gap: 10px; justify-content: center;">
+            <button class="btn" onclick="cancelNavigation()">
+                <i class="ri-close-circle-line"></i>
+                Cancelar
+            </button>
+            <button class="btn btn-primary" onclick="recenterMap()">
+                <i class="ri-map-pin-line"></i>
+                Recentrar
+            </button>
+        </div>
+    </div>
+
+    <!-- Status Bar -->
+    <div class="status-bar" id="statusBar">
+        <i class="ri-gps-line"></i>
+        <span id="statusText">Buscando ubicación...</span>
+    </div>
+
+    <!-- Leaflet JS - CDN estable -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" 
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" 
+            crossorigin="anonymous"></script>
+
+    <script>
+        class GitHubNavegadorMadrid {
+            constructor() {
+                this.map = null;
+                this.currentLocation = null;
+                this.destination = null;
+                this.route = null;
+                this.markers = [];
+                this.isSatelliteView = true;
+                this.voiceEnabled = false;
+                this.currentSearchResults = [];
+                
+                this.initMap();
+                this.setupEventListeners();
+            }
+
+            initMap() {
+                try {
+                    // Crear mapa centrado en Madrid
+                    this.map = L.map('map', {
+                        center: [40.4168, -3.7038], // Madrid centro
+                        zoom: 12,
+                        zoomControl: true,
+                        attributionControl: true
+                    });
+
+                    // Capas de mapas
+                    this.streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '© OpenStreetMap contributors'
+                    });
+
+                    this.satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                        attribution: '© Esri'
+                    });
+
+                    // Por defecto vista satelital
+                    this.satelliteLayer.addTo(this.map);
+
+                    // Marcador de ubicación actual
+                    this.userMarker = L.marker([40.4168, -3.7038])
+                        .addTo(this.map)
+                        .bindPopup('Ubicación de ejemplo - Madrid');
+
+                    console.log('✅ Mapa inicializado correctamente');
+                    this.hideLoading();
+
+                } catch (error) {
+                    console.error('❌ Error inicializando mapa:', error);
+                    this.showError('Error cargando el mapa. Recarga la página.');
+                }
+            }
+
+            setupEventListeners() {
+                // Prevenir menú contextual en el mapa
+                document.addEventListener('contextmenu', (e) => {
+                    if (e.target.closest('#map')) {
+                        e.preventDefault();
+                    }
+                });
+
+                // Manejar teclas rápidas
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') {
+                        this.hideAllPanels();
+                    }
+                });
+            }
+
+            hideLoading() {
+                const loading = document.getElementById('loadingScreen');
+                loading.style.opacity = '0';
+                setTimeout(() => {
+                    loading.style.display = 'none';
+                }, 500);
+            }
+
+            showError(message) {
+                this.hideLoading();
+                const loading = document.getElementById('loadingScreen');
+                loading.innerHTML = `
+                    <div style="color: #ff4444;">
+                        <h2>Error</h2>
+                        <p>${message}</p>
+                        <button class="btn" onclick="location.reload()" style="margin-top: 20px;">
+                            <i class="ri-refresh-line"></i>
+                            Recargar Página
+                        </button>
+                    </div>
+                `;
+            }
+
+            getCurrentLocation() {
+                if (!navigator.geolocation) {
+                    this.showError('Geolocalización no soportada en este navegador');
+                    return;
+                }
+
+                this.showStatus('Buscando ubicación...');
+                
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const lat = position.coords.latitude;
+                        const lng = position.coords.longitude;
+                        
+                        this.currentLocation = [lat, lng];
+                        
+                        // Actualizar marcador
+                        this.userMarker.setLatLng([lat, lng]);
+                        this.map.setView([lat, lng], 15);
+                        
+                        this.showStatus('Ubicación encontrada');
+                        document.getElementById('startNavBtn').style.display = 'flex';
+                        
+                        console.log('📍 Ubicación:', lat, lng);
+                    },
+                    (error) => {
+                        console.error('❌ Error geolocalización:', error);
+                        this.showError('No se pudo obtener la ubicación. Verifica permisos.');
+                    },
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 60000
+                    }
+                );
+            }
+
+            searchLocations(query) {
+                // Búsqueda simplificada para GitHub Pages
+                const madridLocations = [
+                    { name: 'Puerta del Sol', lat: 40.4168, lng: -3.7038, address: 'Puerta del Sol, Madrid' },
+                    { name: 'Plaza Mayor', lat: 40.4153, lng: -3.7072, address: 'Plaza Mayor, Madrid' },
+                    { name: 'Retiro', lat: 40.4153, lng: -3.6853, address: 'Parque del Retiro, Madrid' },
+                    { name: 'Atocha', lat: 40.4069, lng: -3.6908, address: 'Estación de Atocha, Madrid' },
+                    { name: 'Gran Vía', lat: 40.4200, lng: -3.7025, address: 'Gran Vía, Madrid' },
+                    { name: 'Malasaña', lat: 40.4269, lng: -3.7011, address: 'Malasaña, Madrid' },
+                    { name: 'Chueca', lat: 40.4235, lng: -3.7014, address: 'Chueca, Madrid' },
+                    { name: 'Lavapiés', lat: 40.4104, lng: -3.7044, address: 'Lavapiés, Madrid' },
+                    { name: 'Salamanca', lat: 40.4319, lng: -3.6777, address: 'Salamanca, Madrid' },
+                    { name: 'Chamberí', lat: 40.4378, lng: -3.7037, address: 'Chamberí, Madrid' }
+                ];
+
+                // Filtrar resultados que coincidan con la búsqueda
+                const results = madridLocations.filter(location => 
+                    location.name.toLowerCase().includes(query.toLowerCase()) ||
+                    location.address.toLowerCase().includes(query.toLowerCase())
+                );
+
+                this.currentSearchResults = results;
+                this.displaySearchResults(results);
+            }
+
+            displaySearchResults(results) {
+                const resultsContainer = document.getElementById('searchResults');
+                
+                if (results.length === 0) {
+                    resultsContainer.innerHTML = '<div style="text-align: center; color: #888; padding: 20px;">No se encontraron resultados</div>';
+                    return;
+                }
+
+                resultsContainer.innerHTML = results.map(result => `
+                    <div class="search-result" onclick="window.navegador.selectLocation(${result.lat}, ${result.lng}, '${result.name.replace(/'/g, "\\'")}')">
+                        <div class="search-result-title">${result.name}</div>
+                        <div class="search-result-address">${result.address}</div>
+                    </div>
+                `).join('');
+            }
+
+            selectLocation(lat, lng, name) {
+                // Crear marcador de destino
+                if (this.destinationMarker) {
+                    this.map.removeLayer(this.destinationMarker);
+                }
+
+                this.destination = [lat, lng];
+                this.destinationMarker = L.marker([lat, lng], {
+                    icon: L.divIcon({
+                        className: 'custom-div-icon',
+                        html: `<div style="background: #0091FF; width: 20px; height: 20px; border-radius: 50%; border: 2px solid white;"></div>`,
+                        iconSize: [20, 20],
+                        iconAnchor: [10, 10]
+                    })
+                }).addTo(this.map).bindPopup(`Destino: ${name}`);
+
+                // Centrar mapa
+                if (this.currentLocation) {
+                    this.map.fitBounds([this.currentLocation, [lat, lng]]);
+                } else {
+                    this.map.setView([lat, lng], 15);
+                }
+
+                // Mostrar botón de navegación
+                document.getElementById('startNavBtn').style.display = 'flex';
+                
+                // Cerrar panel de búsqueda
+                this.hideSearchPanel();
+                
+                console.log('🎯 Destino seleccionado:', name, lat, lng);
+            }
+
+            startNavigation() {
+                if (!this.currentLocation) {
+                    this.showError('Necesitas establecer tu ubicación primero');
+                    return;
+                }
+
+                if (!this.destination) {
+                    this.showError('Selecciona un destino');
+                    return;
+                }
+
+                this.showNavPanel();
+                this.calculateRoute();
+            }
+
+            calculateRoute() {
+                // Simulación de cálculo de ruta (simplificado para GitHub Pages)
+                const instruction = 'Dirígete hacia tu destino';
+                const distance = this.calculateDistance(this.currentLocation, this.destination);
+                
+                document.getElementById('navInstruction').textContent = instruction;
+                document.getElementById('navDistance').textContent = distance.toFixed(1) + ' km';
+                
+                // Simular llegada al destino después de 10 segundos
+                setTimeout(() => {
+                    document.getElementById('navInstruction').textContent = 'Has llegado a tu destino';
+                    document.getElementById('navDistance').textContent = '✓';
+                }, 10000);
+
+                console.log('🧭 Navegación iniciada');
+            }
+
+            calculateDistance(point1, point2) {
+                const R = 6371; // Radio de la Tierra en km
+                const dLat = (point2[0] - point1[0]) * Math.PI / 180;
+                const dLng = (point2[1] - point1[1]) * Math.PI / 180;
+                const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                          Math.cos(point1[0] * Math.PI / 180) * Math.cos(point2[0] * Math.PI / 180) *
+                          Math.sin(dLng/2) * Math.sin(dLng/2);
+                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                return R * c;
+            }
+
+            toggleMapType() {
+                this.isSatelliteView = !this.isSatelliteView;
+                const btn = document.getElementById('mapTypeBtn');
+                
+                if (this.isSatelliteView) {
+                    this.map.removeLayer(this.streetLayer);
+                    this.map.addLayer(this.satelliteLayer);
+                    btn.innerHTML = '<i class="ri-satellite-line"></i> Satélite';
+                } else {
+                    this.map.removeLayer(this.satelliteLayer);
+                    this.map.addLayer(this.streetLayer);
+                    btn.innerHTML = '<i class="ri-road-line"></i> Calles';
+                }
+            }
+
+            showStatus(message) {
+                const statusBar = document.getElementById('statusBar');
+                const statusText = document.getElementById('statusText');
+                
+                statusText.textContent = message;
+                statusBar.style.display = 'block';
+                
+                setTimeout(() => {
+                    statusBar.style.display = 'none';
+                }, 3000);
+            }
+
+            showSearchPanel() {
+                document.getElementById('searchPanel').style.display = 'block';
+                document.getElementById('searchInput').focus();
+            }
+
+            hideSearchPanel() {
+                document.getElementById('searchPanel').style.display = 'none';
+                document.getElementById('searchResults').innerHTML = '';
+            }
+
+            showNavPanel() {
+                document.getElementById('navPanel').style.display = 'block';
+            }
+
+            hideNavPanel() {
+                document.getElementById('navPanel').style.display = 'none';
+            }
+
+            hideAllPanels() {
+                this.hideSearchPanel();
+                this.hideNavPanel();
+            }
+
+            recenterMap() {
+                if (this.currentLocation) {
+                    this.map.setView(this.currentLocation, 15);
+                }
+            }
+
+            cancelNavigation() {
+                this.hideNavPanel();
+                this.destination = null;
+                if (this.destinationMarker) {
+                    this.map.removeLayer(this.destinationMarker);
+                    this.destinationMarker = null;
+                }
+                document.getElementById('startNavBtn').style.display = this.currentLocation ? 'flex' : 'none';
+            }
+        }
+
+        // Funciones globales para botones
+        function startLocation() {
+            window.navegador.getCurrentLocation();
+        }
+
+        function toggleSearch() {
+            const panel = document.getElementById('searchPanel');
+            if (panel.style.display === 'block') {
+                window.navegador.hideSearchPanel();
+            } else {
+                window.navegador.showSearchPanel();
+            }
+        }
+
+        function startNavigation() {
+            window.navegador.startNavigation();
+        }
+
+        function cancelNavigation() {
+            window.navegador.cancelNavigation();
+        }
+
+        function recenterMap() {
+            window.navegador.recenterMap();
+        }
+
+        function toggleMapType() {
+            window.navegador.toggleMapType();
+        }
+
+        function performSearch() {
+            const query = document.getElementById('searchInput').value;
+            if (query.length >= 2) {
+                window.navegador.searchLocations(query);
+            }
+        }
+
+        // Inicializar cuando el DOM esté listo
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('🚀 Inicializando Navegador Madrid...');
+            window.navegador = new GitHubNavegadorMadrid();
+        });
+
+        // Manejar errores globales
+        window.addEventListener('error', (e) => {
+            console.error('❌ Error JavaScript:', e.error);
+        });
+
+        // Manejar errores de carga de recursos
+        window.addEventListener('load', () => {
+            console.log('✅ Página cargada completamente');
+        });
+    </script>
+</body>
+</html>

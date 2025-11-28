@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Navegador Satelital Madrid - 100% GRATUITO</title>
+    <meta name="description" content="Navegador GPS personal para Madrid, España - Sin registros, sin costos, 100% gratuito">
+    <meta name="keywords" content="navegador, GPS, Madrid, satelital, gratuito">
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" 
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" 
+          crossorigin=""/>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-500: #0091FF;
+            --primary-300: #69B9FF;
+            --bg-page: #000000;
+            --bg-surface-1: rgba(17, 17, 17, 0.85);
+            --bg-surface-2: rgba(28, 28, 28, 0.85);
+            --text-primary: #F5F5F5;
+            --text-secondary: #A3A3A3;
+            --border-subtle: #333333;
+            --success: #28A745;
+            --warning: #FFC107;
+            --danger: #DC3545;
+        }
+
+        * { 
+            margin: 0; 
+            padding: 0; 
+            box-sizing: border-box; 
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-primary);
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        /* Loading Screen */
+        .loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg-page);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            transition: opacity 0.5s ease;
+        }
+
+        .loading-logo {
+            width: 80px;
+            height: 80px;
+            background: var(--primary-500);
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .loading-text {
+            color: var(--text-primary);
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .loading-subtext {
+            color: var(--text-secondary);
+            font-size: 14px;
+            text-align: center;
+        }
+
+        .glass-panel {
+            background: var(--bg-surface-1);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+        }
+
+        .search-panel {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            z-index: 1000;
+            padding: 12px;
+            max-width: 400px;
+        }
+
+        .search-container {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .search-input {
+            flex: 1;
+            background: var(--bg-surface-2);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 12px 16px;
+            color: var(--text-primary);
+            font-size: 14px;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .search-input:focus {
+            border-color: var(--primary-500);
+            box-shadow: 0 0 0 3px rgba(0, 145, 255, 0.1);
+        }
+
+        .search-input::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .btn {
+            background: var(--primary-500);
+            border: none;
+            border-radius: 12px;
+            padding: 12px 16px;
+            color: white;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:hover {
+            background: var(--primary-300);
+            transform: translateY(-1px);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background: var(--bg-surface-2);
+            border: 1px solid var(--border-subtle);
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-surface-1);
+        }
+
+        /* Navigation Panel */
+        .nav-panel {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            z-index: 1000;
+            padding: 16px;
+            max-width: 400px;
+        }
+
+        .nav-content {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .destination-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .destination-icon {
+            width: 40px;
+            height: 40px;
+            background: var(--primary-500);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .destination-details {
+            flex: 1;
+        }
+
+        .destination-name {
+            font-weight: 600;
+            font-size: 16px;
+            margin-bottom: 2px;
+        }
+
+        .destination-address {
+            color: var(--text-secondary);
+            font-size: 12px;
+        }
+
+        .route-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            background: var(--bg-surface-2);
+            border-radius: 12px;
+            border: 1px solid var(--border-subtle);
+        }
+
+        .route-stat {
+            text-align: center;
+        }
+
+        .route-stat-value {
+            font-weight: 600;
+            font-size: 18px;
+            color: var(--primary-500);
+        }
+
+        .route-stat-label {
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .nav-controls {
+            display: flex;
+            gap: 8px;
+        }
+
+        /* Status Indicators */
+        .status-bar {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .status-item {
+            background: var(--bg-surface-1);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+        }
+
+        .status-online { color: var(--success); }
+        .status-gps { color: var(--primary-500); }
+        .status-route { color: var(--warning); }
+
+        /* Map */
+        #map {
+            width: 100%;
+            height: 100vh;
+            z-index: 1;
+        }
+
+        /* Search Results */
+        .search-results {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: var(--bg-surface-1);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            margin-top: 4px;
+            max-height: 300px;
+            overflow-y: auto;
+            z-index: 1001;
+            display: none;
+        }
+
+        .search-result-item {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border-subtle);
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .search-result-item:hover {
+            background: var(--bg-surface-2);
+        }
+
+        .search-result-item:last-child {
+            border-bottom: none;
+        }
+
+        .result-name {
+            font-weight: 500;
+            margin-bottom: 2px;
+        }
+
+        .result-address {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        /* Instructions */
+        .instructions-panel {
+            background: var(--bg-surface-1);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 16px;
+            position: fixed;
+            top: 50%;
+            left: 20px;
+            right: 20px;
+            transform: translateY(-50%);
+            z-index: 1000;
+            max-width: 400px;
+        }
+
+        .instruction-icon {
+            width: 48px;
+            height: 48px;
+            background: var(--primary-500);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+
+        .instruction-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .instruction-text {
+            color: var(--text-secondary);
+            line-height: 1.5;
+            margin-bottom: 16px;
+        }
+
+        .instruction-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .search-panel {
+                left: 10px;
+                right: 10px;
+                max-width: none;
+            }
+
+            .nav-panel {
+                left: 10px;
+                right: 10px;
+                max-width: none;
+            }
+
+            .status-bar {
+                top: 10px;
+                right: 10px;
+            }
+
+            .instructions-panel {
+                left: 10px;
+                right: 10px;
+                max-width: none;
+            }
+        }
+
+        /* Leaflet Overrides */
+        .leaflet-control-zoom {
+            border: none !important;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
+        }
+
+        .leaflet-control-zoom a {
+            background: var(--bg-surface-1) !important;
+            backdrop-filter: blur(20px) !important;
+            border: 1px solid var(--border-subtle) !important;
+            color: var(--text-primary) !important;
+            font-weight: bold !important;
+        }
+
+        .leaflet-control-zoom a:hover {
+            background: var(--bg-surface-2) !important;
+        }
+
+        .leaflet-popup-content-wrapper {
+            background: var(--bg-surface-1) !important;
+            backdrop-filter: blur(20px) !important;
+            color: var(--text-primary) !important;
+            border: 1px solid var(--border-subtle) !important;
+        }
+
+        .leaflet-popup-tip {
+            background: var(--bg-surface-1) !important;
+            border: 1px solid var(--border-subtle) !important;
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-logo">
+            <i class="ri-satellite-line" style="font-size: 32px; color: white;"></i>
+        </div>
+        <div class="loading-text">Navegador Satelital Madrid</div>
+        <div class="loading-subtext">100% Gratuito • Sin registros • Privacidad total</div>
+    </div>
+
+    <!-- Search Panel -->
+    <div class="search-panel glass-panel" style="display: none;" id="searchPanel">
+        <div class="search-container">
+            <input type="text" class="search-input" id="searchInput" 
+                   placeholder="¿A dónde quieres ir en Madrid?" autocomplete="off">
+            <button class="btn" id="searchBtn">
+                <i class="ri-search-line"></i>
+                Buscar
+            </button>
+            <button class="btn btn-secondary" id="myLocationBtn">
+                <i class="ri-navigation-line"></i>
+            </button>
+        </div>
+        <div class="search-results" id="searchResults"></div>
+    </div>
+
+    <!-- Status Bar -->
+    <div class="status-bar" style="display: none;" id="statusBar">
+        <div class="status-item status-gps">
+            <i class="ri-gps-line"></i>
+            <span id="gpsStatus">GPS: Buscando...</span>
+        </div>
+        <div class="status-item status-online">
+            <i class="ri-wifi-line"></i>
+            <span>Conectado</span>
+        </div>
+    </div>
+
+    <!-- Navigation Panel -->
+    <div class="nav-panel glass-panel" style="display: none;" id="navPanel">
+        <div class="nav-content">
+            <div class="destination-info">
+                <div class="destination-icon">
+                    <i class="ri-flag-line" style="color: white; font-size: 18px;"></i>
+                </div>
+                <div class="destination-details">
+                    <div class="destination-name" id="destinationName">Destino no seleccionado</div>
+                    <div class="destination-address" id="destinationAddress">Busca un destino para comenzar</div>
+                </div>
+                <button class="btn btn-secondary" id="cancelBtn" style="display: none;">
+                    <i class="ri-close-line"></i>
+                </button>
+            </div>
+            
+            <div class="route-info" id="routeInfo" style="display: none;">
+                <div class="route-stat">
+                    <div class="route-stat-value" id="routeDistance">--</div>
+                    <div class="route-stat-label">Distancia</div>
+                </div>
+                <div class="route-stat">
+                    <div class="route-stat-value" id="routeDuration">--</div>
+                    <div class="route-stat-label">Tiempo</div>
+                </div>
+                <div class="route-stat">
+                    <div class="route-stat-value" id="nextInstruction">--</div>
+                    <div class="route-stat-label">Siguiente</div>
+                </div>
+            </div>
+            
+            <div class="nav-controls">
+                <button class="btn" id="startNavBtn" style="display: none;">
+                    <i class="ri-route-line"></i>
+                    Iniciar Navegación
+                </button>
+                <button class="btn btn-secondary" id="recenterBtn" style="display: none;">
+                    <i class="ri-focus-3-line"></i>
+                    Centrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Map -->
+    <div id="map"></div>
+
+    <!-- Instructions Panel -->
+    <div class="instructions-panel" id="instructionsPanel" style="display: none;">
+        <div class="instruction-icon">
+            <i class="ri-information-line" style="color: white; font-size: 24px;"></i>
+        </div>
+        <div class="instruction-title" id="instructionTitle">Instrucción de Navegación</div>
+        <div class="instruction-text" id="instructionText">Sigue las indicaciones para llegar a tu destino.</div>
+        <div class="instruction-buttons">
+            <button class="btn" id="gotItBtn">Entendido</button>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" 
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" 
+            crossorigin=""></script>
+
+    <!-- Service Worker Registration -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').catch(console.error);
+        }
+    </script>
+
+    <!-- Main Application -->
+    <script>
+        class MadridNavigator {
+            constructor() {
+                this.map = null;
+                this.userMarker = null;
+                this.routeLayer = null;
+                this.currentPosition = null;
+                this.destination = null;
+                this.routeData = null;
+                this.isNavigating = false;
+                this.voiceEnabled = true;
+                this.searchResults = [];
+                
+                this.init();
+            }
+
+            init() {
+                // Initialize map
+                this.initMap();
+                
+                // Initialize event listeners
+                this.initEventListeners();
+                
+                // Request location permission
+                this.requestLocation();
+                
+                // Hide loading screen after initialization
+                setTimeout(() => {
+                    this.hideLoading();
+                }, 2000);
+            }
+
+            initMap() {
+                // Madrid coordinates
+                const madridCoords = [40.4168, -3.7038];
+                
+                this.map = L.map('map', {
+                    center: madridCoords,
+                    zoom: 13,
+                    zoomControl: true,
+                    attributionControl: true
+                });
+
+                // Add OpenStreetMap tile layer
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors',
+                    maxZoom: 19
+                }).addTo(this.map);
+
+                // Add satellite layer option
+                this.satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    attribution: '© Esri',
+                    maxZoom: 19
+                });
+
+                // Add controls
+                this.addMapControls();
+            }
+
+            addMapControls() {
+                const mapControl = L.control({position: 'topright'});
+                
+                mapControl.onAdd = () => {
+                    const div = L.DomUtil.create('div', 'leaflet-bar');
+                    div.innerHTML = `
+                        <div style="display: flex; flex-direction: column;">
+                            <a href="#" title="Vista Satelital" id="satelliteBtn" 
+                               style="background: rgba(255,255,255,0.9); width: 30px; height: 30px; 
+                                      display: flex; align-items: center; justify-content: center; 
+                                      border: none; cursor: pointer; font-size: 14px;">
+                                🛰️
+                            </a>
+                            <a href="#" title="Vista Normal" id="streetBtn" 
+                               style="background: rgba(255,255,255,0.9); width: 30px; height: 30px; 
+                                      display: flex; align-items: center; justify-content: center; 
+                                      border: none; cursor: pointer; font-size: 14px; display: none;">
+                                🗺️
+                            </a>
+                        </div>
+                    `;
+                    return div;
+                };
+                
+                mapControl.addTo(this.map);
+
+                // Layer toggle functionality
+                document.getElementById('satelliteBtn').onclick = (e) => {
+                    e.preventDefault();
+                    this.map.removeLayer(this.satelliteLayer);
+                    this.satelliteLayer.addTo(this.map);
+                    document.getElementById('satelliteBtn').style.display = 'none';
+                    document.getElementById('streetBtn').style.display = 'flex';
+                };
+
+                document.getElementById('streetBtn').onclick = (e) => {
+                    e.preventDefault();
+                    this.map.removeLayer(this.satelliteLayer);
+                    document.getElementById('satelliteBtn').style.display = 'flex';
+                    document.getElementById('streetBtn').style.display = 'none';
+                };
+            }
+
+            initEventListeners() {
+                // Search functionality
+                document.getElementById('searchInput').addEventListener('input', (e) => {
+                    this.handleSearch(e.target.value);
+                });
+
+                document.getElementById('searchInput').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        this.performSearch();
+                    }
+                });
+
+                document.getElementById('searchBtn').onclick = () => {
+                    this.performSearch();
+                };
+
+                // Location button
+                document.getElementById('myLocationBtn').onclick = () => {
+                    this.centerOnUser();
+                };
+
+                // Navigation controls
+                document.getElementById('startNavBtn').onclick = () => {
+                    this.startNavigation();
+                };
+
+                document.getElementById('cancelBtn').onclick = () => {
+                    this.cancelNavigation();
+                };
+
+                document.getElementById('recenterBtn').onclick = () => {
+                    this.centerOnUser();
+                };
+
+                // Instructions
+                document.getElementById('gotItBtn').onclick = () => {
+                    this.hideInstructions();
+                };
+
+                // Voice control
+                if ('speechSynthesis' in window) {
+                    // Voice is available
+                }
+            }
+
+            requestLocation() {
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(
+                        (position) => {
+                            this.updateUserPosition(position);
+                            this.showStatusBar();
+                            this.showSearchPanel();
+                        },
+                        (error) => {
+                            console.error('Error getting location:', error);
+                            this.showInstructions('Permiso de Ubicación', 
+                                'Para usar el navegador, necesitamos acceso a tu ubicación. Haz clic en el icono de ubicación en tu navegador y permite el acceso.');
+                            this.showStatusBar();
+                            this.showSearchPanel();
+                        },
+                        {
+                            enableHighAccuracy: true,
+                            timeout: 10000,
+                            maximumAge: 300000
+                        }
+                    );
+                }
+            }
+
+            updateUserPosition(position) {
+                const { latitude, longitude } = position.coords;
+                this.currentPosition = [latitude, longitude];
+
+                // Update or create user marker
+                if (this.userMarker) {
+                    this.userMarker.setLatLng(this.currentPosition);
+                } else {
+                    this.userMarker = L.marker(this.currentPosition, {
+                        icon: L.divIcon({
+                            html: '<div style="background: #0091FF; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>',
+                            className: 'user-location',
+                            iconSize: [20, 20],
+                            iconAnchor: [10, 10]
+                        })
+                    }).addTo(this.map);
+                }
+
+                // Update GPS status
+                document.getElementById('gpsStatus').textContent = 'GPS: Conectado';
+                document.getElementById('gpsStatus').parentElement.className = 'status-item status-gps';
+
+                // Start tracking position
+                if (!this.isNavigating) {
+                    navigator.geolocation.watchPosition(
+                        (pos) => this.updateUserPosition(pos),
+                        console.error,
+                        { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+                    );
+                }
+            }
+
+            centerOnUser() {
+                if (this.currentPosition) {
+                    this.map.setView(this.currentPosition, 16);
+                } else {
+                    this.requestLocation();
+                }
+            }
+
+            async handleSearch(query) {
+                if (query.length < 3) {
+                    this.hideSearchResults();
+                    return;
+                }
+
+                try {
+                    // Nominatim search for Madrid area
+                    const response = await fetch(
+                        `https://nominatim.openstreetmap.org/search?` +
+                        `q=${encodeURIComponent(query + ', Madrid, España')}&` +
+                        `format=json&` +
+                        `addressdetails=1&` +
+                        `limit=5&` +
+                        `countrycodes=es`
+                    );
+                    
+                    const results = await response.json();
+                    this.displaySearchResults(results);
+                } catch (error) {
+                    console.error('Search error:', error);
+                }
+            }
+
+            displaySearchResults(results) {
+                const resultsContainer = document.getElementById('searchResults');
+                
+                if (results.length === 0) {
+                    this.hideSearchResults();
+                    return;
+                }
+
+                resultsContainer.innerHTML = results.map(result => `
+                    <div class="search-result-item" onclick="navigator.selectDestination(${JSON.stringify(result).replace(/"/g, '&quot;')})">
+                        <div class="result-name">${result.display_name.split(',')[0]}</div>
+                        <div class="result-address">${result.display_name}</div>
+                    </div>
+                `).join('');
+
+                resultsContainer.style.display = 'block';
+            }
+
+            selectDestination(result) {
+                this.destination = {
+                    lat: parseFloat(result.lat),
+                    lng: parseFloat(result.lon),
+                    name: result.display_name.split(',')[0],
+                    address: result.display_name
+                };
+
+                this.showDestinationOnMap();
+                this.hideSearchResults();
+                this.showNavPanel();
+            }
+
+            showDestinationOnMap() {
+                // Remove existing destination marker
+                if (this.destinationMarker) {
+                    this.map.removeLayer(this.destinationMarker);
+                }
+
+                // Add destination marker
+                this.destinationMarker = L.marker([this.destination.lat, this.destination.lng], {
+                    icon: L.divIcon({
+                        html: '<div style="background: #FF4444; width: 24px; height: 24px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>',
+                        className: 'destination-marker',
+                        iconSize: [24, 24],
+                        iconAnchor: [12, 12]
+                    })
+                }).addTo(this.map);
+
+                // Fit map to show both points
+                if (this.currentPosition) {
+                    const group = L.featureGroup([this.userMarker, this.destinationMarker]);
+                    this.map.fitBounds(group.getBounds().pad(0.1));
+                }
+
+                // Update destination info
+                document.getElementById('destinationName').textContent = this.destination.name;
+                document.getElementById('destinationAddress').textContent = this.destination.address;
+
+                // Calculate route
+                this.calculateRoute();
+            }
+
+            async calculateRoute() {
+                if (!this.currentPosition || !this.destination) return;
+
+                try {
+                    // OSRM route calculation
+                    const response = await fetch(
+                        `https://router.project-osrm.org/route/v1/driving/` +
+                        `${this.currentPosition[1]},${this.currentPosition[0]};` +
+                        `${this.destination.lng},${this.destination.lat}?` +
+                        `overview=full&geometries=geojson&steps=true`
+                    );
+                    
+                    const data = await response.json();
+                    
+                    if (data.routes && data.routes.length > 0) {
+                        this.routeData = data.routes[0];
+                        this.displayRoute();
+                        this.showStartButton();
+                    }
+                } catch (error) {
+                    console.error('Route calculation error:', error);
+                    this.showInstructions('Error de Ruta', 
+                        'No se pudo calcular la ruta. Verifica tu conexión a internet e intenta de nuevo.');
+                }
+            }
+
+            displayRoute() {
+                if (this.routeLayer) {
+                    this.map.removeLayer(this.routeLayer);
+                }
+
+                if (this.routeData) {
+                    this.routeLayer = L.geoJSON(this.routeData.geometry, {
+                        style: {
+                            color: '#0091FF',
+                            weight: 4,
+                            opacity: 0.8
+                        }
+                    }).addTo(this.map);
+
+                    // Update route info
+                    const distanceKm = (this.routeData.distance / 1000).toFixed(1);
+                    const durationMin = Math.round(this.routeData.duration / 60);
+                    
+                    document.getElementById('routeDistance').textContent = `${distanceKm} km`;
+                    document.getElementById('routeDuration').textContent = `${durationMin} min`;
+                    document.getElementById('nextInstruction').textContent = 'Preparar';
+                    
+                    document.getElementById('routeInfo').style.display = 'flex';
+                }
+            }
+
+            startNavigation() {
+                if (!this.routeData) return;
+
+                this.isNavigating = true;
+                this.currentRouteIndex = 0;
+                this.showInstructions('Navegación Iniciada', 
+                    'Sigue las indicaciones en pantalla. Escucharás instrucciones por voz en español.');
+                
+                this.startVoiceGuidance();
+                this.showRecenterButton();
+                
+                // Start turn-by-turn navigation
+                this.nextTurn();
+            }
+
+            cancelNavigation() {
+                this.isNavigating = false;
+                this.currentRouteIndex = 0;
+                
+                if (this.routeLayer) {
+                    this.map.removeLayer(this.routeLayer);
+                    this.routeLayer = null;
+                }
+
+                document.getElementById('startNavBtn').style.display = 'none';
+                document.getElementById('recenterBtn').style.display = 'none';
+                document.getElementById('routeInfo').style.display = 'none';
+                
+                if (this.voiceEnabled && 'speechSynthesis' in window) {
+                    speechSynthesis.cancel();
+                }
+            }
+
+            nextTurn() {
+                if (!this.isNavigating || !this.routeData.legs[0].steps) return;
+
+                const steps = this.routeData.legs[0].steps;
+                
+                if (this.currentRouteIndex < steps.length) {
+                    const step = steps[this.currentRouteIndex];
+                    this.showTurnInstruction(step);
+                    this.speakInstruction(step);
+                    this.currentRouteIndex++;
+                    
+                    // Schedule next instruction
+                    setTimeout(() => this.nextTurn(), 5000);
+                } else {
+                    // Route completed
+                    this.routeCompleted();
+                }
+            }
+
+            showTurnInstruction(step) {
+                const instruction = step.maneuver.instruction || step.name || 'Continúa';
+                document.getElementById('instructionTitle').textContent = 'Siguiente Indicación';
+                document.getElementById('instructionText').textContent = instruction;
+                this.showInstructions();
+            }
+
+            speakInstruction(step) {
+                if (!this.voiceEnabled || !('speechSynthesis' in window)) return;
+
+                const instruction = step.maneuver.instruction || step.name || 'Continúa';
+                const utterance = new SpeechSynthesisUtterance(instruction);
+                utterance.lang = 'es-ES';
+                utterance.rate = 0.8;
+                speechSynthesis.speak(utterance);
+            }
+
+            routeCompleted() {
+                this.isNavigating = false;
+                this.showInstructions('¡Has Llegado!', 
+                    'Has llegado a tu destino. ¡Buen viaje!');
+                
+                if (this.voiceEnabled && 'speechSynthesis' in window) {
+                    speechSynthesis.speak(new SpeechSynthesisUtterance('Has llegado a tu destino'));
+                }
+            }
+
+            startVoiceGuidance() {
+                // Voice guidance is active
+                document.getElementById('nextInstruction').textContent = 'Voz ON';
+            }
+
+            showStartButton() {
+                document.getElementById('startNavBtn').style.display = 'flex';
+            }
+
+            showRecenterButton() {
+                document.getElementById('recenterBtn').style.display = 'flex';
+            }
+
+            showNavPanel() {
+                document.getElementById('navPanel').style.display = 'block';
+                document.getElementById('cancelBtn').style.display = 'flex';
+            }
+
+            showSearchPanel() {
+                document.getElementById('searchPanel').style.display = 'block';
+            }
+
+            showStatusBar() {
+                document.getElementById('statusBar').style.display = 'block';
+            }
+
+            showInstructions(title, text) {
+                if (title) document.getElementById('instructionTitle').textContent = title;
+                if (text) document.getElementById('instructionText').textContent = text;
+                document.getElementById('instructionsPanel').style.display = 'block';
+            }
+
+            hideInstructions() {
+                document.getElementById('instructionsPanel').style.display = 'none';
+            }
+
+            hideSearchResults() {
+                document.getElementById('searchResults').style.display = 'none';
+            }
+
+            hideLoading() {
+                document.getElementById('loadingScreen').style.opacity = '0';
+                setTimeout(() => {
+                    document.getElementById('loadingScreen').style.display = 'none';
+                }, 500);
+            }
+
+            performSearch() {
+                const query = document.getElementById('searchInput').value;
+                if (query.length >= 3) {
+                    this.handleSearch(query);
+                }
+            }
+        }
+
+        // Global function for search results
+        window.navigator = {
+            selectDestination: (resultData) => {
+                window.madridNavigator.selectDestination(JSON.parse(resultData.replace(/&quot;/g, '"')));
+            }
+        };
+
+        // Initialize application when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            window.madridNavigator = new MadridNavigator();
+        });
+
+        // Prevent context menu on map
+        document.addEventListener('contextmenu', (e) => {
+            if (e.target.closest('#map')) {
+                e.preventDefault();
+            }
+        });
+    </script>
+</body>
+</html>

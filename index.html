@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modelo 3D - Cimentación con Micropilotaje Madrid</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --accent: #0091FF;
+            --accent-light: #40ABFF;
+            --accent-dark: #0078D4;
+            
+            --bg-page: #0A0A0A;
+            --bg-surface: #141414;
+            --border-subtle: #2D2D2D;
+            
+            --text-primary: #E4E4E7;
+            --text-secondary: #A1A1AA;
+            --text-disabled: #52525B;
+            
+            --material-concrete: #8A8A8A;
+            --material-rebar: #34D399;
+            --material-micropile: #3B82F6;
+            --material-pillar: #F59E0B;
+            --material-cleaning: #52525B;
+            --material-selection: #F43F5E;
+            
+            --space-xs: 8px;
+            --space-sm: 12px;
+            --space-md: 16px;
+            --space-lg: 24px;
+            --space-xl: 32px;
+            --space-xxl: 48px;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-page);
+            color: var(--text-primary);
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .app-container {
+            display: grid;
+            grid-template-columns: 320px 1fr 360px;
+            grid-template-rows: 1fr 64px;
+            height: 100vh;
+            gap: 0;
+        }
+
+        .sidebar-left {
+            background: var(--bg-surface);
+            border-right: 1px solid var(--border-subtle);
+            padding: var(--space-lg);
+            overflow-y: auto;
+        }
+
+        .main-viewport {
+            position: relative;
+            background: var(--bg-page);
+        }
+
+        .sidebar-right {
+            background: var(--bg-surface);
+            border-left: 1px solid var(--border-subtle);
+            padding: var(--space-lg);
+            overflow-y: auto;
+            display: none;
+        }
+
+        .sidebar-right.active {
+            display: block;
+        }
+
+        .bottom-toolbar {
+            grid-column: 1 / -1;
+            background: var(--bg-surface);
+            border-top: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            padding: 0 var(--space-lg);
+            gap: var(--space-md);
+        }
+
+        .panel-title {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: var(--space-xl);
+            color: var(--text-primary);
+        }
+
+        .section-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: var(--space-md);
+            color: var(--text-primary);
+        }
+
+        .layer-item {
+            display: flex;
+            align-items: center;
+            padding: var(--space-sm) var(--space-xs);
+            height: 48px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 200ms ease-out;
+            margin-bottom: var(--space-xs);
+        }
+
+        .layer-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .layer-item.active {
+            background: var(--accent);
+            color: var(--bg-page);
+        }
+
+        .layer-checkbox {
+            width: 24px;
+            height: 24px;
+            margin-right: var(--space-sm);
+            cursor: pointer;
+        }
+
+        .layer-label {
+            flex: 1;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .material-indicator {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            margin-right: var(--space-xs);
+        }
+
+        .tool-button {
+            width: 44px;
+            height: 44px;
+            border-radius: 8px;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 200ms ease-out;
+            color: var(--text-secondary);
+        }
+
+        .tool-button:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-primary);
+        }
+
+        .tool-button.active {
+            background: var(--accent);
+            color: var(--bg-page);
+        }
+
+        .inspector-item {
+            margin-bottom: var(--space-lg);
+        }
+
+        .inspector-label {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: var(--space-xs);
+        }
+
+        .inspector-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 15px;
+            color: var(--text-primary);
+        }
+
+        .close-button {
+            position: absolute;
+            top: var(--space-md);
+            right: var(--space-md);
+            width: 24px;
+            height: 24px;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+
+        #three-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: var(--text-secondary);
+        }
+
+        .info-tooltip {
+            position: absolute;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            padding: var(--space-sm);
+            border-radius: 8px;
+            font-size: 12px;
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .app-container {
+                grid-template-columns: 1fr;
+                grid-template-rows: 1fr 64px;
+            }
+
+            .sidebar-left {
+                display: none;
+                position: absolute;
+                z-index: 10;
+                width: 100%;
+                height: 100%;
+            }
+
+            .sidebar-left.active {
+                display: block;
+            }
+
+            .sidebar-right {
+                position: absolute;
+                z-index: 10;
+                width: 100%;
+                height: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Panel Izquierdo - Capas -->
+        <div class="sidebar-left" id="layers-panel">
+            <h1 class="panel-title">Cimentación Madrid</h1>
+            
+            <div class="section-title">Capas de Visualización</div>
+            
+            <div class="layer-item" data-layer="encepado-cilindrico">
+                <div class="material-indicator" style="background: var(--material-concrete);"></div>
+                <span class="layer-label">Encepado Cilíndrico</span>
+                <input type="checkbox" class="layer-checkbox" checked>
+            </div>
+            
+            <div class="layer-item" data-layer="encepado-rectangular">
+                <div class="material-indicator" style="background: var(--material-concrete);"></div>
+                <span class="layer-label">Encepados Rectangulares</span>
+                <input type="checkbox" class="layer-checkbox" checked>
+            </div>
+            
+            <div class="layer-item" data-layer="micropilotes">
+                <div class="material-indicator" style="background: var(--material-micropile);"></div>
+                <span class="layer-label">Micropilotes</span>
+                <input type="checkbox" class="layer-checkbox" checked>
+            </div>
+            
+            <div class="layer-item" data-layer="pilares">
+                <div class="material-indicator" style="background: var(--material-pillar);"></div>
+                <span class="layer-label">Pilares Metálicos</span>
+                <input type="checkbox" class="layer-checkbox" checked>
+            </div>
+            
+            <div class="layer-item" data-layer="armaduras">
+                <div class="material-indicator" style="background: var(--material-rebar);"></div>
+                <span class="layer-label">Armaduras</span>
+                <input type="checkbox" class="layer-checkbox" checked>
+            </div>
+            
+            <div class="layer-item" data-layer="hormigon-limpieza">
+                <div class="material-indicator" style="background: var(--material-cleaning);"></div>
+                <span class="layer-label">Hormigón Limpieza</span>
+                <input type="checkbox" class="layer-checkbox" checked>
+            </div>
+
+            <div class="section-title" style="margin-top: var(--space-xl);">Vistas</div>
+            
+            <div class="layer-item" data-view="isometrica">
+                <span class="layer-label">Vista Isométrica</span>
+                <input type="radio" name="view" class="layer-checkbox" checked>
+            </div>
+            
+            <div class="layer-item" data-view="planta">
+                <span class="layer-label">Vista en Planta</span>
+                <input type="radio" name="view" class="layer-checkbox">
+            </div>
+            
+            <div class="layer-item" data-view="alzado">
+                <span class="layer-label">Vista en Alzado</span>
+                <input type="radio" name="view" class="layer-checkbox">
+            </div>
+        </div>
+
+        <!-- Viewport Principal 3D -->
+        <div class="main-viewport" id="viewport">
+            <canvas id="three-canvas"></canvas>
+            <div class="loading" id="loading">
+                <p>Cargando modelo 3D...</p>
+            </div>
+            <div class="info-tooltip" id="tooltip"></div>
+        </div>
+
+        <!-- Panel Derecho - Inspector -->
+        <div class="sidebar-right" id="inspector-panel">
+            <button class="close-button" id="close-inspector">×</button>
+            <h1 class="panel-title" id="inspector-title">Elemento Seleccionado</h1>
+            
+            <div class="inspector-item">
+                <div class="inspector-label">Tipo</div>
+                <div class="inspector-value" id="inspector-tipo">-</div>
+            </div>
+            
+            <div class="inspector-item">
+                <div class="inspector-label">Material</div>
+                <div class="inspector-value" id="inspector-material">-</div>
+            </div>
+            
+            <div class="inspector-item">
+                <div class="inspector-label">Dimensiones</div>
+                <div class="inspector-value" id="inspector-dimensiones">-</div>
+            </div>
+            
+            <div class="inspector-item">
+                <div class="inspector-label">Especificaciones</div>
+                <div class="inspector-value" id="inspector-specs">-</div>
+            </div>
+            
+            <div class="inspector-item">
+                <div class="inspector-label">Normativa</div>
+                <div class="inspector-value" id="inspector-norma">-</div>
+            </div>
+        </div>
+
+        <!-- Barra de Herramientas Inferior -->
+        <div class="bottom-toolbar">
+            <button class="tool-button" id="rotate-view" title="Rotar Vista">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <polyline points="1 20 1 14 7 14"></polyline>
+                    <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"></path>
+                </svg>
+            </button>
+            
+            <button class="tool-button" id="zoom-view" title="Zoom">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <path d="m21 21-4.35-4.35"></path>
+                    <line x1="11" y1="8" x2="11" y2="14"></line>
+                    <line x1="8" y1="11" x2="14" y2="11"></line>
+                </svg>
+            </button>
+            
+            <button class="tool-button" id="measure-tool" title="Medir">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                    <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                    <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                </svg>
+            </button>
+            
+            <button class="tool-button" id="construction-animation" title="Animación Constructiva">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                    <polyline points="2 17 12 22 22 17"></polyline>
+                    <polyline points="2 12 12 17 22 12"></polyline>
+                </svg>
+            </button>
+            
+            <div style="margin-left: auto; color: var(--text-secondary); font-size: 12px;">
+                Calle Jaramagos 23A, Madrid | Abril 2025
+            </div>
+        </div>
+    </div>
+
+    <!-- Three.js desde CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <script>
+        // Configuración global
+        let scene, camera, renderer, controls;
+        let objects = {
+            encepadoCilindrico: null,
+            encepadoRectangular: [],
+            micropilotes: [],
+            pilares: [],
+            armaduras: [],
+            hormigonLimpieza: []
+        };
+        let selectedObject = null;
+        let currentView = 'isometrica';
+
+        // Inicializar escena 3D
+        function initScene() {
+            // Crear escena
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0A0A0A);
+
+            // Crear cámara
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(10, 8, 10);
+
+            // Crear renderer
+            renderer = new THREE.WebGLRenderer({
+                canvas: document.getElementById('three-canvas'),
+                antialias: true
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+
+            // Crear controles de órbita
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+
+            // Agregar luces
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(10, 10, 5);
+            scene.add(directionalLight);
+
+            const pointLight = new THREE.PointLight(0x0091FF, 0.5, 100);
+            pointLight.position.set(-10, 10, -10);
+            scene.add(pointLight);
+
+            // Crear modelo de cimentación
+            createFoundationModel();
+
+            // Configurar interacciones
+            setupInteractions();
+
+            // Ocultar loading
+            document.getElementById('loading').style.display = 'none';
+
+            // Iniciar loop de renderizado
+            animate();
+        }
+
+        // Crear modelo 3D de la cimentación
+        function createFoundationModel() {
+            // Materiales
+            const materials = {
+                concrete: new THREE.MeshLambertMaterial({ color: 0x8A8A8A }),
+                rebar: new THREE.MeshLambertMaterial({ color: 0x34D399 }),
+                micropile: new THREE.MeshLambertMaterial({ color: 0x3B82F6 }),
+                pillar: new THREE.MeshLambertMaterial({ color: 0xF59E0B }),
+                cleaning: new THREE.MeshLambertMaterial({ color: 0x52525B }),
+                selection: new THREE.MeshLambertMaterial({ color: 0xF43F5E, transparent: true, opacity: 0.7 })
+            };
+
+            // 1. ENCEPADO CILÍNDRICO
+            const encepadoCilGeom = new THREE.CylinderGeometry(2.75, 2.75, 1.3, 32);
+            const encepadoCilMesh = new THREE.Mesh(encepadoCilGeom, materials.concrete);
+            encepadoCilMesh.position.set(-6, 0.65, 0);
+            encepadoCilMesh.userData = {
+                tipo: 'Encepado Cilíndrico',
+                material: 'HA-30',
+                dimensiones: 'Ø 5.50m x 1.30m',
+                especificaciones: 'Hormigón C25/30, Resistencia 30 N/mm²',
+                normativa: 'CTE DB-SE C'
+            };
+            scene.add(encepadoCilMesh);
+            objects.encepadoCilindrico = encepadoCilMesh;
+
+            // 12 micropilotes en círculo alrededor del encepado cilíndrico
+            for (let i = 0; i < 12; i++) {
+                const angle = (i / 12) * Math.PI * 2;
+                const x = -6 + Math.cos(angle) * 1.675;
+                const z = 0 + Math.sin(angle) * 1.675;
+                
+                const micropileGeom = new THREE.CylinderGeometry(0.04445, 0.04445, 8, 16);
+                const micropileMesh = new THREE.Mesh(micropileGeom, materials.micropile);
+                micropileMesh.position.set(x, -3, z);
+                micropileMesh.userData = {
+                    tipo: 'Micropilote',
+                    material: 'Acero S350',
+                    dimensiones: 'Ø88.9 x 7mm, L=8m',
+                    especificaciones: 'Tubo-camisa, Conector Ø16 B500S',
+                    normativa: 'UNE-EN 14199'
+                };
+                scene.add(micropileMesh);
+                objects.micropilotes.push(micropileMesh);
+            }
+
+            // 2. ENCEPADOS RECTANGULARES
+            for (let i = 0; i < 3; i++) {
+                const encepadoRectGeom = new THREE.BoxGeometry(2.8, 1.3, 2.8);
+                const encepadoRectMesh = new THREE.Mesh(encepadoRectGeom, materials.concrete);
+                encepadoRectMesh.position.set(6, 0.65, (i - 1) * 4);
+                encepadoRectMesh.userData = {
+                    tipo: 'Encepado Rectangular',
+                    material: 'HA-30',
+                    dimensiones: '2.80 x 2.80 x 1.30m',
+                    especificaciones: 'Hormigón C25/30, Resistencia 30 N/mm²',
+                    normativa: 'CTE DB-SE C'
+                };
+                scene.add(encepadoRectMesh);
+                objects.encepadoRectangular.push(encepadoRectMesh);
+
+                // 6 micropilotes por encepado rectangular
+                for (let j = 0; j < 6; j++) {
+                    const row = Math.floor(j / 3);
+                    const col = j % 3;
+                    const x = 6 + (col - 1) * 0.8;
+                    const z = (i - 1) * 4 + (row - 0.5) * 0.8;
+                    
+                    const micropileGeom = new THREE.CylinderGeometry(0.04445, 0.04445, 8, 16);
+                    const micropileMesh = new THREE.Mesh(micropileGeom, materials.micropile);
+                    micropileMesh.position.set(x, -3, z);
+                    micropileMesh.userData = {
+                        tipo: 'Micropilote',
+                        material: 'Acero S350',
+                        dimensiones: 'Ø88.9 x 7mm, L=8m',
+                        especificaciones: 'Tubo-camisa, Conector Ø16 B500S',
+                        normativa: 'UNE-EN 14199'
+                    };
+                    scene.add(micropileMesh);
+                    objects.micropilotes.push(micropileMesh);
+                }
+            }
+
+            // 3. PILARES METÁLICOS
+            // Pilar para encepado cilíndrico (2 HEB 320 + 2 UPN 180)
+            const pillarGroup1 = new THREE.Group();
+            
+            // HEB 320 (2 perfiles)
+            const hebGeom = new THREE.BoxGeometry(0.3, 4, 0.32);
+            const heb1 = new THREE.Mesh(hebGeom, materials.pillar);
+            const heb2 = new THREE.Mesh(hebGeom, materials.pillar);
+            heb1.position.set(-6.2, 2.65, 0);
+            heb2.position.set(-5.8, 2.65, 0);
+            pillarGroup1.add(heb1, heb2);
+
+            // UPN 180 (2 perfiles)
+            const upnGeom = new THREE.BoxGeometry(0.18, 4, 0.18);
+            const upn1 = new THREE.Mesh(upnGeom, materials.pillar);
+            const upn2 = new THREE.Mesh(upnGeom, materials.pillar);
+            upn1.position.set(-6.1, 2.65, 0.25);
+            upn2.position.set(-6.1, 2.65, -0.25);
+            pillarGroup1.add(upn1, upn2);
+
+            pillarGroup1.userData = {
+                tipo: 'Pilar Metálico (Existente)',
+                material: 'S275 JR',
+                dimensiones: '2 HEB 320 + 2 UPN 180',
+                especificaciones: 'Límite elástico 275 N/mm²',
+                normativa: 'CTE DB-SE A'
+            };
+            scene.add(pillarGroup1);
+            objects.pilares.push(pillarGroup1);
+
+            // Pilares para encepados rectangulares (2 HEB 320 cada uno)
+            for (let i = 0; i < 3; i++) {
+                const pillarGroup = new THREE.Group();
+                const heb3 = new THREE.Mesh(hebGeom, materials.pillar);
+                const heb4 = new THREE.Mesh(hebGeom, materials.pillar);
+                heb3.position.set(6.2, 2.65, (i - 1) * 4);
+                heb4.position.set(5.8, 2.65, (i - 1) * 4);
+                pillarGroup.add(heb3, heb4);
+
+                pillarGroup.userData = {
+                    tipo: 'Pilar Metálico (Nuevo)',
+                    material: 'S275 JR',
+                    dimensiones: '2 HEB 320',
+                    especificaciones: 'Límite elástico 275 N/mm²',
+                    normativa: 'CTE DB-SE A'
+                };
+                scene.add(pillarGroup);
+                objects.pilares.push(pillarGroup);
+            }
+
+            // 4. HORMIGÓN DE LIMPIEZA
+            // Para encepado cilíndrico
+            const cleaningGeom1 = new THREE.CylinderGeometry(2.85, 2.85, 0.1, 32);
+            const cleaningMesh1 = new THREE.Mesh(cleaningGeom1, materials.cleaning);
+            cleaningMesh1.position.set(-6, 0.05, 0);
+            scene.add(cleaningMesh1);
+            objects.hormigonLimpieza.push(cleaningMesh1);
+
+            // Para encepados rectangulares
+            for (let i = 0; i < 3; i++) {
+                const cleaningGeom2 = new THREE.BoxGeometry(3.0, 0.1, 3.0);
+                const cleaningMesh2 = new THREE.Mesh(cleaningGeom2, materials.cleaning);
+                cleaningMesh2.position.set(6, 0.05, (i - 1) * 4);
+                scene.add(cleaningMesh2);
+                objects.hormigonLimpieza.push(cleaningMesh2);
+            }
+
+            // 5. ARMADURAS (simplificadas)
+            createRebars();
+        }
+
+        // Crear armaduras simplificadas
+        function createRebars() {
+            const rebarMaterial = new THREE.MeshLambertMaterial({ color: 0x34D399 });
+            
+            // Armaduras para encepado cilíndrico
+            for (let i = 0; i < 8; i++) {
+                const angle = (i / 8) * Math.PI * 2;
+                const x = -6 + Math.cos(angle) * 2.5;
+                const z = 0 + Math.sin(angle) * 2.5;
+                const y = 1.2 + (i % 2) * 0.1;
+                
+                const rebarGeom = new THREE.CylinderGeometry(0.008, 0.008, 0.5, 8);
+                const rebarMesh = new THREE.Mesh(rebarGeom, rebarMaterial);
+                rebarMesh.position.set(x, y, z);
+                rebarMesh.rotation.z = Math.PI / 2;
+                scene.add(rebarMesh);
+                objects.armaduras.push(rebarMesh);
+            }
+
+            // Armaduras para encepados rectangulares
+            for (let k = 0; k < 3; k++) {
+                for (let i = 0; i < 6; i++) {
+                    const angle = (i / 6) * Math.PI * 2;
+                    const x = 6 + Math.cos(angle) * 1.2;
+                    const z = (k - 1) * 4 + Math.sin(angle) * 1.2;
+                    const y = 1.2 + (i % 2) * 0.1;
+                    
+                    const rebarGeom = new THREE.CylinderGeometry(0.008, 0.008, 0.4, 8);
+                    const rebarMesh = new THREE.Mesh(rebarGeom, rebarMaterial);
+                    rebarMesh.position.set(x, y, z);
+                    rebarMesh.rotation.z = Math.PI / 2;
+                    scene.add(rebarMesh);
+                    objects.armaduras.push(rebarMesh);
+                }
+            }
+        }
+
+        // Configurar interacciones
+        function setupInteractions() {
+            const raycaster = new THREE.Raycaster();
+            const mouse = new THREE.Vector2();
+            const canvas = renderer.domElement;
+
+            canvas.addEventListener('click', (event) => {
+                mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+                mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+                raycaster.setFromCamera(mouse, camera);
+                const intersects = raycaster.intersectObjects(scene.children, true);
+
+                if (intersects.length > 0) {
+                    const object = intersects[0].object;
+                    selectObject(object);
+                }
+            });
+
+            canvas.addEventListener('mousemove', (event) => {
+                mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+                mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+                raycaster.setFromCamera(mouse, camera);
+                const intersects = raycaster.intersectObjects(scene.children, true);
+
+                const tooltip = document.getElementById('tooltip');
+                if (intersects.length > 0) {
+                    const object = intersects[0].object;
+                    tooltip.textContent = object.userData.tipo || 'Elemento';
+                    tooltip.style.display = 'block';
+                    tooltip.style.left = event.clientX + 10 + 'px';
+                    tooltip.style.top = event.clientY + 10 + 'px';
+                } else {
+                    tooltip.style.display = 'none';
+                }
+            });
+        }
+
+        // Seleccionar objeto
+        function selectObject(object) {
+            if (selectedObject) {
+                selectedObject.material.opacity = 1;
+                selectedObject.material.transparent = false;
+            }
+
+            selectedObject = object;
+            
+            // Efecto de selección
+            if (object.material) {
+                object.material.opacity = 0.7;
+                object.material.transparent = true;
+            }
+
+            // Mostrar información en inspector
+            showInspector(object.userData);
+        }
+
+        // Mostrar inspector
+        function showInspector(userData) {
+            document.getElementById('inspector-title').textContent = userData.tipo || 'Elemento';
+            document.getElementById('inspector-tipo').textContent = userData.tipo || '-';
+            document.getElementById('inspector-material').textContent = userData.material || '-';
+            document.getElementById('inspector-dimensiones').textContent = userData.dimensiones || '-';
+            document.getElementById('inspector-specs').textContent = userData.especificaciones || '-';
+            document.getElementById('inspector-norma').textContent = userData.normativa || '-';
+            
+            document.getElementById('inspector-panel').classList.add('active');
+        }
+
+        // Controles de capas
+        document.querySelectorAll('.layer-item').forEach(item => {
+            item.addEventListener('click', (e) => {
+                if (e.target.type === 'checkbox' || e.target.type === 'radio') return;
+
+                const checkbox = item.querySelector('input[type="checkbox"], input[type="radio"]');
+                if (checkbox) {
+                    checkbox.checked = !checkbox.checked;
+                    
+                    if (checkbox.type === 'checkbox') {
+                        const layer = item.dataset.layer;
+                        toggleLayer(layer, checkbox.checked);
+                    } else {
+                        const view = item.dataset.view;
+                        changeView(view);
+                    }
+                }
+            });
+        });
+
+        // Alternar visibilidad de capas
+        function toggleLayer(layerName, visible) {
+            Object.keys(objects).forEach(key => {
+                if (key.includes(layerName)) {
+                    const obj = objects[key];
+                    if (Array.isArray(obj)) {
+                        obj.forEach(item => item.visible = visible);
+                    } else {
+                        obj.visible = visible;
+                    }
+                }
+            });
+        }
+
+        // Cambiar vista
+        function changeView(viewName) {
+            currentView = viewName;
+            
+            switch(viewName) {
+                case 'isometrica':
+                    camera.position.set(10, 8, 10);
+                    camera.lookAt(0, 0, 0);
+                    break;
+                case 'planta':
+                    camera.position.set(0, 15, 0);
+                    camera.lookAt(0, 0, 0);
+                    break;
+                case 'alzado':
+                    camera.position.set(0, 8, 15);
+                    camera.lookAt(0, 0, 0);
+                    break;
+            }
+            
+            controls.update();
+        }
+
+        // Controles de herramientas
+        document.getElementById('close-inspector').addEventListener('click', () => {
+            document.getElementById('inspector-panel').classList.remove('active');
+            if (selectedObject) {
+                selectedObject.material.opacity = 1;
+                selectedObject.material.transparent = false;
+                selectedObject = null;
+            }
+        });
+
+        // Responsive
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Loop de animación
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // Inicializar cuando se carga la página
+        window.addEventListener('load', initScene);
+    </script>
+</body>
+</html>
